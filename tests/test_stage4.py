@@ -243,6 +243,7 @@ def test_stage4_caption_and_5m_chart_render(tmp_path: Path):
     assert len(caption) <= 1020
     assert "تصنيف أولوية وليس نسبة نجاح" in caption
     assert "GOLD" in caption
+    assert "https://www.tradingview.com/chart/?symbol=CAPITALCOM%3AGOLD&amp;interval=5" in caption
 
     m5_a = analyze_timeframe(
         timeframe="5m",

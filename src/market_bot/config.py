@@ -68,6 +68,14 @@ class AssetConfig:
     epic: str
     decimals: int
     search_terms: tuple[str, ...]
+    tradingview_symbol: str = ""
+
+    @property
+    def tradingview_url(self) -> str:
+        from urllib.parse import quote
+
+        sym = self.tradingview_symbol.strip() or f"CAPITALCOM:{self.epic}"
+        return f"https://www.tradingview.com/chart/?symbol={quote(sym, safe='')}&interval=5"
 
 
 @dataclass(frozen=True)
@@ -571,6 +579,7 @@ def load_app_config(config_path: str | Path) -> AppConfig:
             epic=str(item["epic"]).strip(),
             decimals=int(item.get("decimals", 2)),
             search_terms=tuple(str(t) for t in item.get("search_terms", [])),
+            tradingview_symbol=str(item.get("tradingview_symbol", "")).strip(),
         )
         for item in assets_raw
     )

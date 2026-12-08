@@ -295,6 +295,7 @@ def format_stage4_alert_caption(
     if signal.context.m1_rejection_note:
         ctx_parts.append(signal.context.m1_rejection_note)
 
+    tv_url = asset.tradingview_url
     lines = [
         f"\u200f{html.escape(asset.icon)} <b>{html.escape(asset.arabic_name)}</b> (<code>{html.escape(asset.epic)}</code>) — {dir_icon} | {html.escape(type_ar)}",
         f"\u200f⭐ التوافق: <b>{signal.confluence.score}/10</b> <i>(تصنيف أولوية وليس نسبة نجاح)</i>",
@@ -302,6 +303,7 @@ def format_stage4_alert_caption(
         f"\u200f⚡ جودة الحركة: <b>{signal.move_quality.score}/5</b> | 🛣️ المسار: <b>{path_ar} ({signal.path_quality.first_obstacle_r:.1f}R)</b>",
         f"\u200f🎯 دخول: <code>{entry_s}</code> | وقف: <code>{sl_s}</code> | هدف: <code>{tp_s}</code>",
         f"\u200f🧭 سياق: {html.escape(' · '.join(ctx_parts))}",
+        f'\u200f🔗 <a href="{html.escape(tv_url, quote=True)}">فتح {html.escape(asset.epic)} على TradingView (5m)</a>',
         f"\u200f🕒 <code>{html.escape(local_str)}</code> ({html.escape(loc.phrase_ar)}) | 🔒 <i>تنبيهات فقط — DEMO</i>",
     ]
     return truncate_html_caption("\n".join(lines), 1020)
