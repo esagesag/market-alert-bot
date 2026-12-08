@@ -1,0 +1,11 @@
+services:
+  market-bot:
+    build: .
+    container_name: market-alert-bot-demo
+    restart: unless-stopped
+    volumes:
+      - ./.env:/app/.env:ro
+      - ./config.yaml:/app/config.yaml:ro
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./output:/app/output

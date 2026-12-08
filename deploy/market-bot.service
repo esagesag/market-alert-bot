@@ -1,0 +1,25 @@
+[Unit]
+Description=Market Alert Bot 24/7 (Capital.com DEMO - Alerts Only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/market-bot
+ExecStart=/opt/market-bot/.venv/bin/python /opt/market-bot/run_bot_24x7.py
+Restart=always
+RestartSec=10
+TimeoutStopSec=15
+KillSignal=SIGTERM
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=journal
+StandardError=journal
+
+# Basic hardening
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

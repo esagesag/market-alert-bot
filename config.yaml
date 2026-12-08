@@ -1,0 +1,180 @@
+environment: "demo"
+# Display location for messages and charts ONLY: riyadh (Asia/Riyadh) | cairo (Africa/Cairo)
+display_location: "riyadh"
+price_source: "bid"
+
+trading_day:
+  timezone: "America/New_York"
+  rollover_time: "17:00"
+
+capital:
+  rest_base_url: "https://demo-api-capital.backend-capital.com"
+  ws_url_fallback: "wss://api-streaming-capital.backend-capital.com/connect"
+  request_timeout_sec: 15
+  ws_collect_sec: 8
+
+sessions:
+  asia:
+    timezone: "Asia/Tokyo"
+    start: "09:00"
+    end: "18:00"
+  london:
+    timezone: "Europe/London"
+    start: "08:00"
+    end: "16:30"
+  ny_midnight:
+    timezone: "America/New_York"
+    time: "00:00"
+
+stage2:
+  output_dir: "output/stage2"
+  cache_dir: "data/cache"
+  hourly_history_weeks: 90
+  hourly_max_pages: 20
+  hourly_page_delay_sec: 0.12
+  weekly_max_pages: 10
+  daily_fetch_max: 250
+  daily_visible_candles: 80
+  h1_fetch_max: 240
+  h1_visible_candles: 96
+  weekly_fetch_max: 500
+  weekly_visible_candles: 60
+  ath_min_years: 3.0
+  atr_period: 14
+  equal_level_lookback: 60
+  equal_level_swing_window: 2
+  equal_level_tolerance_atr: 0.15
+  fvg_min_size_atr: 0.15
+  fvg_fill_mode: "full"
+  nearest_zones_each_side: 3
+  chart_width_px: 1400
+  chart_height_px: 840
+  chart_dpi: 140
+
+stage3:
+  calendar_url: "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+  calendar_cache_minutes: 45
+  calendar_currencies:
+    - "USD"
+  calendar_min_impact: "High"
+  chart_news_min_impact: "Medium"
+  news_cache_minutes: 5
+  news_max_items_per_asset: 2
+  news_feeds:
+    - name: "FXStreet"
+      url: "https://www.fxstreet.com/rss/news"
+      assets: ["GOLD", "US100", "OIL_CRUDE", "BTCUSD"]
+    - name: "CNBC Economy"
+      url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258"
+      assets: ["GOLD", "US100", "OIL_CRUDE"]
+    - name: "OilPrice"
+      url: "https://oilprice.com/rss/main"
+      assets: ["OIL_CRUDE"]
+    - name: "CoinDesk"
+      url: "https://www.coindesk.com/arc/outboundfeeds/rss/"
+      assets: ["BTCUSD"]
+  do_not_enter:
+    news_before_minutes: 30
+    news_after_minutes: 15
+    min_efficiency_ratio_1h: 0.30
+    min_tick_volume_ratio: 0.60
+    tick_volume_lookback_days: 20
+    quiet_window_timezone: "Asia/Riyadh"
+    quiet_window_start: "00:30"
+    quiet_window_end: "03:00"
+    max_adr_used_pct: 90.0
+    adr_period: 14
+    max_spread_multiplier: 2.0
+    normal_spread_lookback_bars: 48
+
+stage4:
+  output_dir: "output/stage4"
+  cooldown_file: "data/cache/alert_cooldowns.json"
+  cooldown_minutes: 15
+  m5_fetch_max: 240
+  m5_visible_candles: 96
+  m15_fetch_max: 120
+  m1_fetch_max: 30
+  backtest_m5_bars: 500
+  atr_period: 14
+  # Signal A: Breakout
+  breakout_consolidation_bars: 12
+  breakout_consolidation_max_atr: 3.5
+  breakout_impulse_body_atr: 1.5
+  breakout_impulse_body_ratio: 0.60
+  breakout_fvg_min_atr: 0.30
+  # Signal B: Continuation
+  continuation_rejection_wick_ratio: 0.50
+  continuation_close_third: 0.6667
+  # Signal C: Reversal
+  reversal_zone_proximity_atr: 1.0
+  reversal_swing_window: 3
+  # Move Quality (out of 5)
+  move_quality_window: 8
+  move_quality_body_ratio: 0.60
+  move_quality_direction_ratio: 0.70
+  move_quality_max_overlap: 0.35
+  move_quality_min_er: 0.60
+  move_quality_min_score: 4
+  # Path Quality
+  path_consolidation_bars: 6
+  path_large_wick_ratio: 0.50
+  path_clean_min_r: 1.5
+  path_default_target_r: 2.5
+  # Confluence Score (max 10, ranking only — not a win probability)
+  confluence_min_score: 5
+  confluence_zone_tolerance_atr: 1.2
+  # SMT (Nasdaq vs S&P 500)
+  smt_reference_epic: "US500"
+  smt_target_epic: "US100"
+
+stage5:
+  # Seconds to wait after every closed 5m candle boundary (00, 05, 10, ..., 55 UTC)
+  poll_buffer_seconds: 8
+  # Periodic Telegram "bot alive" heartbeat in hours (0 disables heartbeat)
+  heartbeat_interval_hours: 6
+  # Send a short Arabic startup message to Telegram when the 24/7 loop begins
+  send_startup_message: true
+  # Alert Telegram if this many consecutive cycles fail
+  max_consecutive_errors: 5
+  error_backoff_seconds: 30
+  log_dir: "logs"
+  log_max_bytes: 5242880
+  log_backup_count: 5
+  health_file: "data/cache/bot_health.json"
+
+assets:
+  - key: "gold"
+    arabic_name: "الذهب"
+    icon: "🥇"
+    epic: "GOLD"
+    decimals: 2
+    search_terms:
+      - "Gold"
+      - "XAU"
+  - key: "oil_wti"
+    arabic_name: "النفط (WTI)"
+    icon: "🛢️"
+    epic: "OIL_CRUDE"
+    decimals: 2
+    search_terms:
+      - "Crude"
+      - "WTI"
+      - "Oil"
+  - key: "nasdaq100"
+    arabic_name: "الناسداك 100"
+    icon: "📈"
+    epic: "US100"
+    decimals: 2
+    search_terms:
+      - "US Tech 100"
+      - "Nasdaq"
+      - "US100"
+  - key: "bitcoin"
+    arabic_name: "البيتكوين"
+    icon: "₿"
+    epic: "BTCUSD"
+    decimals: 2
+    search_terms:
+      - "Bitcoin"
+      - "BTC"

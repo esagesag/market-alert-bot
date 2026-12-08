@@ -1,0 +1,23 @@
+# Secrets (never commit!)
+.env
+.env.*
+!.env.example
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Generated charts, cached history, logs, and local artifacts
+output/
+data/
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
