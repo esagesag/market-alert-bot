@@ -14,10 +14,11 @@ from market_bot.candles import (
     Candle,
     compute_atr,
     resample_daily_from_hourly,
+    resample_monthly_from_weekly,
     resample_weekly_from_hourly,
 )
 from market_bot.capital_client import CapitalDemoClient, CapitalDemoError, SessionTokens
-from market_bot.charting import render_timeframe_chart
+from market_bot.charting import render_combined_h1_m5_chart, render_timeframe_chart
 from market_bot.config import (
     DISPLAY_LOCATIONS,
     AppConfig,
@@ -477,24 +478,44 @@ def run_stage4(
                                 ath_weekly_candles=ath_w,
                                 ath_history_complete=ath_ok,
                             )
-                            m5_a = analyze_timeframe(
-                                timeframe="5m",
-                                full_candles=slice_m5,
-                                visible_count=vis_n,
+                            m_c = resample_monthly_from_weekly(ath_w, drop_incomplete_first=True)
+                            m_sub = [c for c in m_c if c.time_utc <= sig.time_utc]
+                            m_atr = compute_atr(m_sub[:-1] if len(m_sub) > 2 else m_sub, app_cfg.stage2.atr_period)
+                            m_fvgs = detect_unfilled_fvgs(m_sub, "Monthly", m_atr, min_size_atr=app_cfg.stage2.fvg_min_size_atr)
+                            htf_all = m_fvgs + w_a.all_unfilled_fvgs + d_a.all_unfilled_fvgs
+                            h1_a = analyze_timeframe(
+                                timeframe="1H",
+                                full_candles=h1_sub[-app_cfg.stage2.h1_fetch_max :],
+                                visible_count=min(len(h1_sub), app_cfg.stage2.h1_visible_candles),
                                 daily_candles=d_sub,
-                                h1_candles=h1_sub,
+                                h1_candles=h1_sub[-app_cfg.stage2.h1_fetch_max :],
                                 weekly_candles=w_sub,
                                 sessions_cfg=app_cfg.sessions,
                                 stage2_cfg=app_cfg.stage2,
                                 live_bid=sig.entry_price,
                                 ath_weekly_candles=ath_w,
                                 ath_history_complete=ath_ok,
-                                htf_fvgs=w_a.all_unfilled_fvgs + d_a.all_unfilled_fvgs,
+                                htf_fvgs=htf_all,
                             )
-                            sample_png = out_dir / f"{asset.key}_backtest_5m.png"
-                            render_timeframe_chart(
+                            m5_a = analyze_timeframe(
+                                timeframe="5m",
+                                full_candles=slice_m5,
+                                visible_count=vis_n,
+                                daily_candles=d_sub,
+                                h1_candles=h1_sub[-app_cfg.stage2.h1_fetch_max :],
+                                weekly_candles=w_sub,
+                                sessions_cfg=app_cfg.sessions,
+                                stage2_cfg=app_cfg.stage2,
+                                live_bid=sig.entry_price,
+                                ath_weekly_candles=ath_w,
+                                ath_history_complete=ath_ok,
+                                htf_fvgs=htf_all,
+                            )
+                            sample_png = out_dir / f"{asset.key}_backtest_1h_5m.png"
+                            render_combined_h1_m5_chart(
                                 asset=asset,
-                                analysis=m5_a,
+                                h1_analysis=h1_a,
+                                m5_analysis=m5_a,
                                 output_path=sample_png,
                                 tz_name=app_cfg.display_location.timezone,
                                 display_location=app_cfg.display_location,
@@ -615,12 +636,22 @@ def run_stage4(
                             ath_weekly_candles=ath_w,
                             ath_history_complete=ath_ok,
                         )
+                        m_c = resample_monthly_from_weekly(ath_w, drop_incomplete_first=True)
+                        m_atr = compute_atr(m_c[:-1] if len(m_c) > 2 else m_c, app_cfg.stage2.atr_period)
+                        m_fvgs = detect_unfilled_fvgs(
+                            m_c,
+                            "Monthly",
+                            m_atr,
+                            min_size_atr=app_cfg.stage2.fvg_min_size_atr,
+                            current_bid=live_bid,
+                        )
+                        htf_all = m_fvgs + w_a.all_unfilled_fvgs + d_a.all_unfilled_fvgs
                         h1_a = analyze_timeframe(
                             timeframe="1H",
-                            full_candles=h1_c,
+                            full_candles=h1_c[-app_cfg.stage2.h1_fetch_max :],
                             visible_count=app_cfg.stage2.h1_visible_candles,
                             daily_candles=d_c,
-                            h1_candles=h1_c,
+                            h1_candles=h1_c[-app_cfg.stage2.h1_fetch_max :],
                             weekly_candles=w_c,
                             sessions_cfg=app_cfg.sessions,
                             stage2_cfg=app_cfg.stage2,
@@ -628,7 +659,7 @@ def run_stage4(
                             market_snapshot=snap,
                             ath_weekly_candles=ath_w,
                             ath_history_complete=ath_ok,
-                            htf_fvgs=w_a.all_unfilled_fvgs + d_a.all_unfilled_fvgs,
+                            htf_fvgs=htf_all,
                         )
                         m15_atr = compute_atr(closed_m15, app_cfg.stage2.atr_period)
                         m15_fvgs = detect_unfilled_fvgs(closed_m15, "15m", m15_atr, min_size_atr=0.15)
@@ -681,7 +712,7 @@ def run_stage4(
                             full_candles=closed_m5,
                             visible_count=vis_m5,
                             daily_candles=d_c,
-                            h1_candles=h1_c,
+                            h1_candles=h1_c[-app_cfg.stage2.h1_fetch_max :],
                             weekly_candles=w_c,
                             sessions_cfg=app_cfg.sessions,
                             stage2_cfg=app_cfg.stage2,
@@ -689,49 +720,15 @@ def run_stage4(
                             market_snapshot=snap,
                             ath_weekly_candles=ath_w,
                             ath_history_complete=ath_ok,
-                            htf_fvgs=w_a.all_unfilled_fvgs + d_a.all_unfilled_fvgs,
+                            htf_fvgs=htf_all,
                         )
 
-                        w_png = out_dir / f"{asset.key}_weekly.png"
-                        d_png = out_dir / f"{asset.key}_daily.png"
-                        h1_png = out_dir / f"{asset.key}_1h.png"
-                        m5_png = out_dir / f"{asset.key}_5m.png"
-
-                        render_timeframe_chart(
+                        combined_png = out_dir / f"{asset.key}_1h_5m.png"
+                        render_combined_h1_m5_chart(
                             asset=asset,
-                            analysis=w_a,
-                            output_path=w_png,
-                            tz_name=app_cfg.display_location.timezone,
-                            display_location=app_cfg.display_location,
-                            stage2_cfg=app_cfg.stage2,
-                            now_utc=now_utc,
-                        )
-                        render_timeframe_chart(
-                            asset=asset,
-                            analysis=d_a,
-                            output_path=d_png,
-                            tz_name=app_cfg.display_location.timezone,
-                            display_location=app_cfg.display_location,
-                            stage2_cfg=app_cfg.stage2,
-                            now_utc=now_utc,
-                        )
-                        render_timeframe_chart(
-                            asset=asset,
-                            analysis=h1_a,
-                            output_path=h1_png,
-                            tz_name=app_cfg.display_location.timezone,
-                            display_location=app_cfg.display_location,
-                            stage2_cfg=app_cfg.stage2,
-                            now_utc=now_utc,
-                            calendar_events=chart_events,
-                            news_before_minutes=app_cfg.stage3.do_not_enter.news_before_minutes,
-                            news_after_minutes=app_cfg.stage3.do_not_enter.news_after_minutes,
-                            filter_result=dne,
-                        )
-                        render_timeframe_chart(
-                            asset=asset,
-                            analysis=m5_a,
-                            output_path=m5_png,
+                            h1_analysis=h1_a,
+                            m5_analysis=m5_a,
+                            output_path=combined_png,
                             tz_name=app_cfg.display_location.timezone,
                             display_location=app_cfg.display_location,
                             stage2_cfg=app_cfg.stage2,
@@ -755,16 +752,16 @@ def run_stage4(
                             f"🚨 {asset.epic}: {sig.signal_type} {sig.direction.upper()} | "
                             f"Score {sig.confluence.score}/10 | Move {sig.move_quality.score}/5 | "
                             f"Entry {format_price(sig.entry_price, asset.decimals)} | "
-                            f"4 charts saved to {out_dir}"
+                            f"Combined 1H+5m chart saved to {combined_png}"
                         )
                         if tg is not None:
-                            tg.send_media_group(
-                                [w_png, d_png, h1_png, m5_png],
+                            tg.send_photo(
+                                combined_png,
                                 caption=caption,
                                 parse_mode="HTML",
                             )
                             tracker.record_alert(asset.epic, sig.signal_type, sig.direction, now_utc)
-                            print(f"   ✅ تم إرسال ألبوم 4 شارتات ({asset.epic}) إلى تليجرام.")
+                            print(f"   ✅ تم إرسال شارت 1H+5m المدمج ({asset.epic}) إلى تليجرام.")
                     if alerts_found == 0:
                         print("ℹ️ لم يتم إرسال أي تنبيه جديد في هذه الدورة.")
                 finally:

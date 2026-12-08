@@ -206,3 +206,26 @@ def resample_weekly_from_hourly(
         if _first_bucket_is_partial(keys[0], buckets[keys[0]][0], tz_name, rollover_hhmm):
             keys = keys[1:]
     return [_aggregate_candle_group(buckets[k], label_date=k) for k in keys]
+
+
+def resample_monthly_from_weekly(
+    weekly_candles: Sequence[Candle],
+    *,
+    drop_incomplete_first: bool = True,
+) -> list[Candle]:
+    """Resample full weekly BID candles into calendar-month OHLCV candles for Monthly FVG detection."""
+    if not weekly_candles:
+        return []
+    buckets: dict[tuple[int, int], list[Candle]] = {}
+    for c in weekly_candles:
+        d = c.label_date or c.time_utc.date()
+        key = (d.year, d.month)
+        buckets.setdefault(key, []).append(c)
+    keys = sorted(buckets)
+    if drop_incomplete_first and len(keys) > 2:
+        keys = keys[1:]
+    result: list[Candle] = []
+    for yr, mo in keys:
+        grp = buckets[(yr, mo)]
+        result.append(_aggregate_candle_group(grp, label_date=date(yr, mo, 1)))
+    return result

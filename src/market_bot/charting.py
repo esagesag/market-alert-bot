@@ -250,7 +250,13 @@ def render_timeframe_chart(
         is_bull = z.direction == "bullish"
         fill_col = _HTF_FVG_BULL_FILL if is_bull else _HTF_FVG_BEAR_FILL
         edge_col = _HTF_FVG_BULL_EDGE if is_bull else _HTF_FVG_BEAR_EDGE
-        tf_prefix = "W" if "week" in z.timeframe.lower() else "D"
+        tf_low = z.timeframe.lower()
+        if "month" in tf_low:
+            tf_prefix = "M"
+        elif "week" in tf_low:
+            tf_prefix = "W"
+        else:
+            tf_prefix = "D"
         star = "*" if z.partially_filled else ""
         tag = f"{tf_prefix}-{'B' if is_bull else 'S'}-FVG{star}"
 
@@ -807,4 +813,83 @@ def render_timeframe_chart(
 
     fig.savefig(output_path, dpi=cfg.chart_dpi, facecolor=_FIG_BG)
     plt.close(fig)
+    return output_path
+
+
+def render_combined_h1_m5_chart(
+    *,
+    asset: AssetConfig,
+    h1_analysis: TimeframeAnalysis,
+    m5_analysis: TimeframeAnalysis,
+    output_path: Path,
+    tz_name: str = "Asia/Riyadh",
+    display_location: DisplayLocation | None = None,
+    stage2_cfg: Stage2Config | None = None,
+    now_utc: datetime | None = None,
+    calendar_events: Sequence["EconomicEvent"] | None = None,
+    news_before_minutes: int = 30,
+    news_after_minutes: int = 15,
+    filter_result: "DoNotEnterResult | None" = None,
+    signal: "SignalAlert | None" = None,
+    signal_index_offset: int = 0,
+) -> Path:
+    """Render a single wide side-by-side PNG: 1H (left) + 5m (right) with nearby M/W/D HTF zones overlaid."""
+    import tempfile
+    import numpy as np
+    from matplotlib import image as mpimg
+
+    cfg = stage2_cfg or Stage2Config()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_h1 = Path(tmp_dir) / "panel_1h.png"
+        tmp_m5 = Path(tmp_dir) / "panel_5m.png"
+
+        render_timeframe_chart(
+            asset=asset,
+            analysis=h1_analysis,
+            output_path=tmp_h1,
+            tz_name=tz_name,
+            display_location=display_location,
+            stage2_cfg=cfg,
+            now_utc=now_utc,
+            calendar_events=calendar_events,
+            news_before_minutes=news_before_minutes,
+            news_after_minutes=news_after_minutes,
+            filter_result=filter_result,
+        )
+        render_timeframe_chart(
+            asset=asset,
+            analysis=m5_analysis,
+            output_path=tmp_m5,
+            tz_name=tz_name,
+            display_location=display_location,
+            stage2_cfg=cfg,
+            now_utc=now_utc,
+            calendar_events=calendar_events,
+            news_before_minutes=news_before_minutes,
+            news_after_minutes=news_after_minutes,
+            filter_result=filter_result,
+            signal=signal,
+            signal_index_offset=signal_index_offset,
+        )
+
+        img_h1 = mpimg.imread(tmp_h1)
+        img_m5 = mpimg.imread(tmp_m5)
+
+    h = min(img_h1.shape[0], img_m5.shape[0])
+    img_h1 = img_h1[:h]
+    img_m5 = img_m5[:h]
+    channels = img_h1.shape[2]
+
+    # 4px crisp hairline divider (#263041) between 1H (left) and 5m (right)
+    divider = np.zeros((h, 4, channels), dtype=img_h1.dtype)
+    divider[:, :, 0] = 0x26 / 255.0
+    divider[:, :, 1] = 0x30 / 255.0
+    divider[:, :, 2] = 0x41 / 255.0
+    if channels == 4:
+        divider[:, :, 3] = 1.0
+
+    combined = np.concatenate([img_h1, divider, img_m5], axis=1)
+    mpimg.imsave(output_path, combined)
     return output_path

@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from market_bot.candles import Candle
-from market_bot.charting import render_timeframe_chart
+from market_bot.candles import Candle, resample_monthly_from_weekly
+from market_bot.charting import render_combined_h1_m5_chart, render_timeframe_chart
 from market_bot.config import AssetConfig, SessionsConfig, Stage2Config, Stage4Config
 from market_bot.cooldown import CooldownTracker
 from market_bot.formatting import format_stage4_alert_caption
@@ -267,3 +267,44 @@ def test_stage4_caption_and_5m_chart_render(tmp_path: Path):
     )
     assert out_png.exists()
     assert out_png.stat().st_size > 10_000
+
+    # Combined side-by-side 1H + 5m chart with Monthly/Weekly/Daily HTF overlay
+    m_fvg = FVGZone("bullish", 102.0, 103.5, candles[0].time_utc, 0, "Monthly")
+    h1_a = analyze_timeframe(
+        timeframe="1H",
+        full_candles=candles,
+        visible_count=len(candles),
+        daily_candles=candles,
+        h1_candles=candles,
+        weekly_candles=candles,
+        sessions_cfg=SessionsConfig(),
+        stage2_cfg=Stage2Config(),
+        live_bid=sig.entry_price,
+        htf_fvgs=[m_fvg, d_fvg],
+    )
+    combined_png = tmp_path / "gold_combined_1h_5m.png"
+    render_combined_h1_m5_chart(
+        asset=asset,
+        h1_analysis=h1_a,
+        m5_analysis=m5_a,
+        output_path=combined_png,
+        tz_name="Asia/Riyadh",
+        signal=sig,
+        signal_index_offset=0,
+    )
+    assert combined_png.exists()
+    assert combined_png.stat().st_size > 20_000
+
+
+def test_resample_monthly_from_weekly():
+    t0 = datetime(2026, 1, 5, 0, 0, tzinfo=timezone.utc)
+    weekly = [
+        _c(0, 100.0, 110.0, 95.0, 105.0, base=t0, step_min=7 * 24 * 60),
+        _c(1, 105.0, 115.0, 102.0, 112.0, base=t0, step_min=7 * 24 * 60),
+        _c(5, 112.0, 125.0, 110.0, 120.0, base=t0, step_min=7 * 24 * 60),
+        _c(9, 120.0, 130.0, 118.0, 128.0, base=t0, step_min=7 * 24 * 60),
+    ]
+    monthly = resample_monthly_from_weekly(weekly, drop_incomplete_first=True)
+    assert len(monthly) == 2
+    assert monthly[0].high == 125.0
+    assert monthly[1].close == 128.0
